@@ -480,6 +480,7 @@ Add proxies (one per line):
 | `PROFILE_SERVICE` | `gpm` (default) or `dolphin` |
 | `GPM_API_URL` | GPM Login local API base URL |
 | `GPM_API_KEY` | GPM Login license key (se envia como `Authorization: Bearer`; opcional, la API local no lo exige) |
+| `TWOCAPTCHA_API_KEY` | 2Captcha API key: resuelve reCAPTCHA por API (`src/captcha/twocaptcha.js`) |
 | `DOLPHIN_API_KEY`, `DOLPHIN_API_URL`, `DOLPHIN_FOLDER_ID` | Dolphin Anty integration |
 | `OMOCAPTCHA_KEY` | OMO Captcha API key |
 | `SMS_VERIFY_API_KEY`, `SMS_VERIFY_LANG`, `SMS_VERIFY_COUNTRIES` | SMS Verification provider |
