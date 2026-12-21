@@ -10,9 +10,10 @@ const GPM_API_URL = process.env.GPM_API_URL || 'http://127.0.0.1:14517';
 const GPM_API_KEY = process.env.GPM_API_KEY || '';
 
 // Instancia con la license key de GPM (Bearer) si esta configurada; la API local de GPM no la exige.
-const gpmHttp = axios.create({
-    headers: GPM_API_KEY ? { Authorization: `Bearer ${GPM_API_KEY}` } : {}
-});
+const gpmHttp = axios.create();
+if (GPM_API_KEY) {
+    gpmHttp.defaults.headers.common.Authorization = `Bearer ${GPM_API_KEY}`;
+}
 
 /**
  * Generate realistic Android User-Agent with variations
