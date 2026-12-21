@@ -7,6 +7,12 @@ import axios from 'axios';
 import logger from '../utils/logger.js';
 
 const GPM_API_URL = process.env.GPM_API_URL || 'http://127.0.0.1:14517';
+const GPM_API_KEY = process.env.GPM_API_KEY || '';
+
+// Instancia con la license key de GPM (Bearer) si esta configurada; la API local de GPM no la exige.
+const gpmHttp = axios.create({
+    headers: GPM_API_KEY ? { Authorization: `Bearer ${GPM_API_KEY}` } : {}
+});
 
 /**
  * Generate realistic Android User-Agent with variations
@@ -218,7 +224,7 @@ export function generateAndroidFingerprint() {
  */
 export async function checkGPMConnection() {
     try {
-        const response = await axios.get(`${GPM_API_URL}/api/v3/profiles`, {
+        const response = await gpmHttp.get(`${GPM_API_URL}/api/v3/profiles`, {
             timeout: 5000
         });
         logger.info('GPM API is connected and responding');
@@ -337,7 +343,7 @@ export async function createProfile(profileName, proxy = null) {
         
         logger.info('Creating GPM profile', { name: finalName, userAgent: userAgent.substring(0, 50) + '...' });
         
-        const response = await axios.post(`${GPM_API_URL}/api/v3/profiles/create`, requestBody, {
+        const response = await gpmHttp.post(`${GPM_API_URL}/api/v3/profiles/create`, requestBody, {
             headers: {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json'
@@ -430,7 +436,7 @@ export async function startProfile(profileId, options = {}) {
             url += `?${params.toString()}`;
         }
         
-        const response = await axios.get(url, { timeout: 30000 });
+        const response = await gpmHttp.get(url, { timeout: 30000 });
         
         if (response.data) {
             const data = response.data.data || response.data;
@@ -471,7 +477,7 @@ export async function stopProfile(profileId, maxRetries = 3) {
     
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
-            const response = await axios.get(`${GPM_API_URL}/api/v3/profiles/stop/${profileId}`, {
+            const response = await gpmHttp.get(`${GPM_API_URL}/api/v3/profiles/stop/${profileId}`, {
                 timeout: 10000
             });
             
@@ -536,7 +542,7 @@ export async function deleteProfile(profileId, mode = 2) {
         logger.info('Deleting profile', { profileId, mode });
         
         const deleteUrl = `${GPM_API_URL}/api/v3/profiles/delete/${profileId}?mode=${mode}`;
-        const response = await axios.delete(deleteUrl, {
+        const response = await gpmHttp.delete(deleteUrl, {
             headers: {
                 'Accept': 'application/json'
             },
@@ -575,7 +581,7 @@ export async function deleteProfile(profileId, mode = 2) {
  */
 export async function getProfile(profileId) {
     try {
-        const response = await axios.get(`${GPM_API_URL}/api/v3/profiles/${profileId}`, {
+        const response = await gpmHttp.get(`${GPM_API_URL}/api/v3/profiles/${profileId}`, {
             timeout: 10000
         });
         
@@ -593,6 +599,8 @@ export async function getProfile(profileId) {
         throw error;
     }
 }
+
+export { gpmHttp };
 
 export default {
     checkGPMConnection,

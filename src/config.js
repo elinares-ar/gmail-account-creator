@@ -22,7 +22,8 @@ if (!process.env.PROFILE_SERVICE && !process.env.DOLPHIN_API_KEY) {
 export const config = {
     profileService: process.env.PROFILE_SERVICE || 'gpm', // 'gpm' or 'dolphin'
     gpmlogin: {
-        apiUrl: process.env.GPM_API_URL || 'http://127.0.0.1:14517'
+        apiUrl: process.env.GPM_API_URL || 'http://127.0.0.1:14517',
+        apiKey: process.env.GPM_API_KEY || ''
     },
     dolphin: {
         apiUrl: process.env.DOLPHIN_API_URL || 'http://127.0.0.1:30898',
@@ -64,6 +65,9 @@ export const config = {
 if (config.profileService === 'gpm') {
     if (!config.gpmlogin.apiUrl) {
         console.warn('⚠ GPM_API_URL is not set, using default: http://127.0.0.1:14517');
+    }
+    if (!config.gpmlogin.apiKey) {
+        console.warn('⚠ GPM_API_KEY is not set (GPM Login license key)');
     }
 } else if (config.profileService === 'dolphin') {
     if (!config.dolphin.apiKey) {
