@@ -481,6 +481,8 @@ Add proxies (one per line):
 | `GPM_API_URL` | GPM Login local API base URL |
 | `GPM_API_KEY` | GPM Login license key (se envia como `Authorization: Bearer`; opcional, la API local no lo exige) |
 | `CAPSOLVER_API_KEY` | CapSolver API key: resuelve reCAPTCHA por API (`src/captcha/capsolver.js`) |
+| `CAPSOLVER_ENABLED` | `true` (default) usa CapSolver; `false` lo desactiva |
+| `SETUP_OMO_CAPTCHA` | `false` desactiva el setup de la extensión OMO Captcha |
 | `DOLPHIN_API_KEY`, `DOLPHIN_API_URL`, `DOLPHIN_FOLDER_ID` | Dolphin Anty integration |
 | `OMOCAPTCHA_KEY` | OMO Captcha API key |
 | `SMS_VERIFY_API_KEY`, `SMS_VERIFY_LANG`, `SMS_VERIFY_COUNTRIES` | SMS Verification provider |

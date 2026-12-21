@@ -1961,7 +1961,7 @@ async function fillBirthdayAndGenderForm(page, accountData) {
  * Si no hay reCAPTCHA en la pagina vuelve enseguida; si no hay key o falla, cae al waitForRecaptcha de siempre.
  */
 async function handleRecaptchaStep(page) {
-    if (config.capsolver && config.capsolver.apiKey) {
+    if (config.capsolver && config.capsolver.enabled !== false && config.capsolver.apiKey) {
         const result = await solveRecaptchaIfPresent(page);
         logger.info('reCAPTCHA (CapSolver)', { result });
         if (result === 'solved' || result === 'not_present') return result;

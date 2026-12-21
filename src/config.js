@@ -41,7 +41,8 @@ export const config = {
     },
     capsolver: {
         apiKey: process.env.CAPSOLVER_API_KEY || '',
-        apiUrl: process.env.CAPSOLVER_API_URL || 'https://api.capsolver.com'
+        apiUrl: process.env.CAPSOLVER_API_URL || 'https://api.capsolver.com',
+        enabled: process.env.CAPSOLVER_ENABLED !== 'false'
     },
     smsVerify: {
         apiKey: process.env.SMS_VERIFY_API_KEY || '',
