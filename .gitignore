@@ -60,3 +60,6 @@ coverage/
 gpm-data/
 
 
+
+# Proxy list local
+config/proxies.txt

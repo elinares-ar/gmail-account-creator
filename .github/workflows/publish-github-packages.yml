@@ -1,6 +1,6 @@
 # Publishes the package to GitHub Packages when a GitHub Release is published.
-# Requires: package name scoped as @OWNER/name (matches this repository owner).
-# Consumers need .npmrc: @code-root:registry=https://npm.pkg.github.com
+# Requires: package name scoped as @OWNER/name (matches this repository owner: elinares-ar fork).
+# Consumers need .npmrc: @elinares-ar:registry=https://npm.pkg.github.com
 name: Publish to GitHub Packages
 
 on:
@@ -24,7 +24,7 @@ jobs:
           node-version: '20'
           cache: npm
           registry-url: 'https://npm.pkg.github.com'
-          scope: '@code-root'
+          scope: '@elinares-ar'
 
       - name: Install dependencies
         run: npm install
