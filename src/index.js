@@ -280,7 +280,7 @@ async function main() {
             threadsCount,
             hasGpmConnection: true, // GPM runs locally, no API key needed
             hasOmocaptchaKey: !!process.env.OMOCAPTCHA_KEY,
-            hasTwocaptchaKey: !!process.env.TWOCAPTCHA_API_KEY,
+            hasCapsolverKey: !!process.env.CAPSOLVER_API_KEY,
             hasSmsVerifyKey: !!process.env.SMS_VERIFY_API_KEY,
             proxyCount: proxyManager.proxies.length,
             availableProxies: proxyManager.getAvailableCount()

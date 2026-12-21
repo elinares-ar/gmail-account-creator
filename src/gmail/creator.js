@@ -6,7 +6,7 @@
 import logger from '../utils/logger.js';
 import { detectGmailPage, waitForElement, elementExists } from './page-detector.js';
 import { setupOMOCaptchaExtension } from '../captcha/omo-handler.js';
-import { solveRecaptchaIfPresent } from '../captcha/twocaptcha.js';
+import { solveRecaptchaIfPresent } from '../captcha/capsolver.js';
 // Use unified SMS provider wrapper (supports multiple providers via SMS_PROVIDER env var)
 import * as smsApi from '../providers/sms-provider.js';
 import { SMS_VERIFY_COUNTRIES } from '../providers/sms-provider.js';
@@ -428,7 +428,7 @@ export async function createGmailAccount(page, accountData) {
         // Step 4.6: Fill username and password (will check for birthday/gender again if needed)
         await fillUsernameAndPassword(page, accountData);
 
-        // Step 5: Handle reCAPTCHA (2Captcha API si hay key; si no, espera a la extension OMO)
+        // Step 5: Handle reCAPTCHA (CapSolver API si hay key; si no, espera a la extension OMO)
         await handleRecaptchaStep(page);
 
         // Step 5.5: Wait for phone verification page to appear after password step
@@ -1957,13 +1957,13 @@ async function fillBirthdayAndGenderForm(page, accountData) {
 }
 
 /**
- * Step 5 helper: resuelve reCAPTCHA con 2Captcha (si TWOCAPTCHA_API_KEY esta configurada).
+ * Step 5 helper: resuelve reCAPTCHA con CapSolver (si CAPSOLVER_API_KEY esta configurada).
  * Si no hay reCAPTCHA en la pagina vuelve enseguida; si no hay key o falla, cae al waitForRecaptcha de siempre.
  */
 async function handleRecaptchaStep(page) {
-    if (config.twocaptcha && config.twocaptcha.apiKey) {
+    if (config.capsolver && config.capsolver.apiKey) {
         const result = await solveRecaptchaIfPresent(page);
-        logger.info('reCAPTCHA (2Captcha)', { result });
+        logger.info('reCAPTCHA (CapSolver)', { result });
         if (result === 'solved' || result === 'not_present') return result;
     }
     await waitForRecaptcha(page);

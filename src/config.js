@@ -39,9 +39,9 @@ export const config = {
         apiKey: process.env.OMOCAPTCHA_KEY || '',
         enabled: process.env.SETUP_OMO_CAPTCHA !== 'false' // Default: true, set SETUP_OMO_CAPTCHA=false to disable
     },
-    twocaptcha: {
-        apiKey: process.env.TWOCAPTCHA_API_KEY || '',
-        apiUrl: process.env.TWOCAPTCHA_API_URL || 'https://2captcha.com'
+    capsolver: {
+        apiKey: process.env.CAPSOLVER_API_KEY || '',
+        apiUrl: process.env.CAPSOLVER_API_URL || 'https://api.capsolver.com'
     },
     smsVerify: {
         apiKey: process.env.SMS_VERIFY_API_KEY || '',
@@ -92,8 +92,8 @@ if (!config.omocaptcha.apiKey) {
     console.warn('⚠ OMOCAPTCHA_KEY is not set');
 }
 
-if (!config.twocaptcha.apiKey) {
-    console.warn('⚠ TWOCAPTCHA_API_KEY is not set');
+if (!config.capsolver.apiKey) {
+    console.warn('⚠ CAPSOLVER_API_KEY is not set');
 }
 
 if (!config.smsVerify.apiKey) {

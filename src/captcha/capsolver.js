@@ -1,79 +1,63 @@
 /**
- * 2Captcha API solver (alternativa/fallback a la extension OMO Captcha).
- * Docs: https://2captcha.com/api-docs/recaptcha-v2
+ * CapSolver API solver (alternativa/fallback a la extension OMO Captcha).
+ * Docs: https://docs.capsolver.com/en/guide/captcha/ReCaptchaV2/
  *
- * Env: TWOCAPTCHA_API_KEY (obligatoria), TWOCAPTCHA_API_URL (opcional, default https://2captcha.com)
+ * Env: CAPSOLVER_API_KEY (obligatoria), CAPSOLVER_API_URL (opcional, default https://api.capsolver.com)
  */
 import axios from 'axios';
 import logger from '../utils/logger.js';
 
-const POLL_INTERVAL_MS = 5000;
+const POLL_INTERVAL_MS = 2000;
 const DEFAULT_TIMEOUT_MS = 180000;
 
-const apiBase = () => (process.env.TWOCAPTCHA_API_URL || 'https://2captcha.com').replace(/\/+$/, '');
-const apiKey = () => process.env.TWOCAPTCHA_API_KEY || '';
+const apiBase = () => (process.env.CAPSOLVER_API_URL || 'https://api.capsolver.com').replace(/\/+$/, '');
+const apiKey = () => process.env.CAPSOLVER_API_KEY || '';
 
-function parseResponse(data) {
-    if (typeof data === 'string') {
-        try {
-            return JSON.parse(data);
-        } catch {
-            return { status: 0, request: data.trim() };
-        }
-    }
-    return data || {};
-}
-
-export function is2CaptchaEnabled() {
+export function isCapSolverEnabled() {
     return !!apiKey();
 }
 
-/** Devuelve el saldo de la cuenta 2Captcha: { status, request } */
-export async function get2CaptchaBalance() {
-    if (!apiKey()) throw new Error('TWOCAPTCHA_API_KEY is not set');
-    const response = await axios.post(`${apiBase()}/res.php`, new URLSearchParams({
-        key: apiKey(), action: 'getbalance', json: '1'
-    }), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 20000 });
-    return parseResponse(response.data);
+/** Devuelve el saldo de la cuenta CapSolver: { errorId, balance, ... } */
+export async function getCapSolverBalance() {
+    if (!apiKey()) throw new Error('CAPSOLVER_API_KEY is not set');
+    const response = await axios.post(`${apiBase()}/getBalance`, { clientKey: apiKey() }, { timeout: 20000 });
+    return response.data;
 }
 
 /**
- * Resuelve un reCAPTCHA (v2 checkbox / invisible) con 2Captcha y devuelve el token.
+ * Resuelve un reCAPTCHA v2 (checkbox / invisible) con CapSolver y devuelve el token gRecaptchaResponse.
  */
 export async function solveRecaptcha({ sitekey, pageurl, invisible = false, timeoutMs = DEFAULT_TIMEOUT_MS }) {
-    if (!apiKey()) throw new Error('TWOCAPTCHA_API_KEY is not set');
+    if (!apiKey()) throw new Error('CAPSOLVER_API_KEY is not set');
     if (!sitekey) throw new Error('reCAPTCHA sitekey not found');
     if (!pageurl) throw new Error('pageurl is required');
 
-    const params = { key: apiKey(), method: 'userrecaptcha', googlekey: sitekey, pageurl, json: '1' };
-    if (invisible) params.invisible = '1';
+    const task = { type: 'ReCaptchaV2TaskProxyLess', websiteURL: pageurl, websiteKey: sitekey };
+    if (invisible) task.isInvisible = true;
 
-    const inResp = await axios.post(`${apiBase()}/in.php`, new URLSearchParams(params), {
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 30000
-    });
-    const inData = parseResponse(inResp.data);
-    if (String(inData.status) !== '1' || !inData.request) {
-        throw new Error(`2Captcha in.php error: ${inData.request || JSON.stringify(inData)}`);
+    const createResp = await axios.post(`${apiBase()}/createTask`, { clientKey: apiKey(), task }, { timeout: 30000 });
+    const created = createResp.data || {};
+    if (Number(created.errorId) !== 0 || !created.taskId) {
+        throw new Error(`CapSolver createTask error: ${created.errorCode || 'unknown'} ${created.errorDescription || ''}`.trim());
     }
-    const taskId = inData.request;
-    logger.info('2Captcha task created', { taskId, invisible });
+    const taskId = created.taskId;
+    logger.info('CapSolver task created', { taskId, invisible });
 
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-        const resResp = await axios.post(`${apiBase()}/res.php`, new URLSearchParams({
-            key: apiKey(), action: 'get', id: taskId, json: '1'
-        }), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 30000 });
-        const resData = parseResponse(resResp.data);
-        if (String(resData.status) === '1' && resData.request) {
-            logger.info('2Captcha solved', { taskId });
-            return resData.request;
+        const resResp = await axios.post(`${apiBase()}/getTaskResult`, { clientKey: apiKey(), taskId }, { timeout: 30000 });
+        const data = resResp.data || {};
+        if (data.status === 'ready' && data.solution && data.solution.gRecaptchaResponse) {
+            logger.info('CapSolver solved', { taskId });
+            return data.solution.gRecaptchaResponse;
         }
-        const msg = String(resData.request || '');
-        if (msg === 'CAPCHA_NOT_READY' || msg === 'CAPTCHA_NOT_READY') continue;
-        if (msg.startsWith('ERROR_')) throw new Error(`2Captcha error: ${msg}`);
+        if (data.status === 'failed' || Number(data.errorId) !== 0) {
+            throw new Error(`CapSolver error: ${data.errorCode || 'failed'} ${data.errorDescription || ''}`.trim());
+        }
+        // status === 'processing' -> seguir consultando
     }
-    throw new Error('2Captcha timeout waiting for solution');
+    throw new Error('CapSolver timeout waiting for solution');
 }
 
 /** Busca en la pagina un reCAPTCHA (data-sitekey o iframe de recaptcha). Devuelve {sitekey, invisible} o null. */
@@ -137,7 +121,7 @@ export async function injectRecaptchaToken(page, token) {
 }
 
 /**
- * Si hay un reCAPTCHA en la pagina, lo resuelve con 2Captcha y lo inyecta.
+ * Si hay un reCAPTCHA en la pagina, lo resuelve con CapSolver y lo inyecta.
  * Devuelve: 'solved' | 'not_present' | 'no_key' | 'failed'
  */
 export async function solveRecaptchaIfPresent(page, options = {}) {
@@ -155,17 +139,17 @@ export async function solveRecaptchaIfPresent(page, options = {}) {
             sitekey: info.sitekey, pageurl: page.url(), invisible: info.invisible, timeoutMs: options.timeoutMs
         });
         const injected = await injectRecaptchaToken(page, token);
-        logger.info('2Captcha token injected', { injectedFields: injected, invisible: info.invisible });
+        logger.info('CapSolver token injected', { injectedFields: injected, invisible: info.invisible });
         return 'solved';
     } catch (error) {
-        logger.warn('2Captcha could not solve reCAPTCHA', { error: error.message });
+        logger.warn('CapSolver could not solve reCAPTCHA', { error: error.message });
         return 'failed';
     }
 }
 
 export default {
-    is2CaptchaEnabled,
-    get2CaptchaBalance,
+    isCapSolverEnabled,
+    getCapSolverBalance,
     solveRecaptcha,
     findRecaptcha,
     injectRecaptchaToken,
