@@ -6,14 +6,17 @@
 import axios from 'axios';
 import logger from '../utils/logger.js';
 
-const GPM_API_URL = process.env.GPM_API_URL || 'http://127.0.0.1:14517';
-const GPM_API_KEY = process.env.GPM_API_KEY || '';
+const DEFAULT_GPM_API_URL = 'http://127.0.0.1:14517';
+// Se leen en tiempo de peticion: dotenv puede cargarse despues de importar este modulo.
+const gpmApiUrl = () => process.env.GPM_API_URL || DEFAULT_GPM_API_URL;
 
-// Instancia con la license key de GPM (Bearer) si esta configurada; la API local de GPM no la exige.
+// Instancia que agrega la license key de GPM (Bearer) si esta configurada; la API local de GPM no la exige.
 const gpmHttp = axios.create();
-if (GPM_API_KEY) {
-    gpmHttp.defaults.headers.common.Authorization = `Bearer ${GPM_API_KEY}`;
-}
+gpmHttp.interceptors.request.use((cfg) => {
+    const key = process.env.GPM_API_KEY || '';
+    if (key) cfg.headers.Authorization = `Bearer ${key}`;
+    return cfg;
+});
 
 /**
  * Generate realistic Android User-Agent with variations
@@ -225,7 +228,7 @@ export function generateAndroidFingerprint() {
  */
 export async function checkGPMConnection() {
     try {
-        const response = await gpmHttp.get(`${GPM_API_URL}/api/v3/profiles`, {
+        const response = await gpmHttp.get(`${gpmApiUrl()}/api/v3/profiles`, {
             timeout: 5000
         });
         logger.info('GPM API is connected and responding');
@@ -233,11 +236,11 @@ export async function checkGPMConnection() {
     } catch (error) {
         if (error.code === 'ECONNREFUSED') {
             logger.error('GPM API is not running or not accessible', {
-                url: GPM_API_URL,
+                url: gpmApiUrl(),
                 suggestion: 'Please make sure GPM Login is running'
             });
         } else if (error.code === 'ETIMEDOUT') {
-            logger.error('GPM API connection timeout', { url: GPM_API_URL });
+            logger.error('GPM API connection timeout', { url: gpmApiUrl() });
         } else {
             logger.error('GPM API Error', { error: error.message });
         }
@@ -344,7 +347,7 @@ export async function createProfile(profileName, proxy = null) {
         
         logger.info('Creating GPM profile', { name: finalName, userAgent: userAgent.substring(0, 50) + '...' });
         
-        const response = await gpmHttp.post(`${GPM_API_URL}/api/v3/profiles/create`, requestBody, {
+        const response = await gpmHttp.post(`${gpmApiUrl()}/api/v3/profiles/create`, requestBody, {
             headers: {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json'
@@ -432,7 +435,7 @@ export async function startProfile(profileId, options = {}) {
             params.append('addination_args', options.addination_args);
         }
         
-        let url = `${GPM_API_URL}/api/v3/profiles/start/${profileId}`;
+        let url = `${gpmApiUrl()}/api/v3/profiles/start/${profileId}`;
         if (params.toString()) {
             url += `?${params.toString()}`;
         }
@@ -478,7 +481,7 @@ export async function stopProfile(profileId, maxRetries = 3) {
     
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
-            const response = await gpmHttp.get(`${GPM_API_URL}/api/v3/profiles/stop/${profileId}`, {
+            const response = await gpmHttp.get(`${gpmApiUrl()}/api/v3/profiles/stop/${profileId}`, {
                 timeout: 10000
             });
             
@@ -542,7 +545,7 @@ export async function deleteProfile(profileId, mode = 2) {
         
         logger.info('Deleting profile', { profileId, mode });
         
-        const deleteUrl = `${GPM_API_URL}/api/v3/profiles/delete/${profileId}?mode=${mode}`;
+        const deleteUrl = `${gpmApiUrl()}/api/v3/profiles/delete/${profileId}?mode=${mode}`;
         const response = await gpmHttp.delete(deleteUrl, {
             headers: {
                 'Accept': 'application/json'
@@ -582,7 +585,7 @@ export async function deleteProfile(profileId, mode = 2) {
  */
 export async function getProfile(profileId) {
     try {
-        const response = await gpmHttp.get(`${GPM_API_URL}/api/v3/profiles/${profileId}`, {
+        const response = await gpmHttp.get(`${gpmApiUrl()}/api/v3/profiles/${profileId}`, {
             timeout: 10000
         });
         
