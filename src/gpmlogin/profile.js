@@ -38,6 +38,8 @@ class GPMLoginProfile {
             // GPM returns address like "127.0.0.1:9222" or "http://127.0.0.1:9222"
             let wsEndpoint = this.remoteDebuggingAddress;
             
+            // API v1 devuelve directamente websocket_debugging_url (ws://127.0.0.1:PORT/devtools/browser/...)
+            const isDirectWs = /^wss?:\/\//i.test(wsEndpoint);
             // Remove http:// or https:// or ws:// or wss:// if present
             const cleanAddress = wsEndpoint.replace(/^(https?|ws|wss):\/\//, '');
             
@@ -45,7 +47,10 @@ class GPMLoginProfile {
             await new Promise(resolve => setTimeout(resolve, 2000));
             
             // Try multiple methods to get WebSocket endpoint
-            let foundEndpoint = false;
+            let foundEndpoint = isDirectWs;
+            if (isDirectWs) {
+                logger.info('Using direct WebSocket endpoint from GPM', { wsEndpoint });
+            }
             
             // Method 1: Try /json/version endpoint
             try {
@@ -129,7 +134,7 @@ class GPMLoginProfile {
                     logger.info(`Browser connection attempt ${attempt}/${retries}...`);
                     
                     // Try to refresh WebSocket endpoint on retries (after first attempt)
-                    if (attempt > 1 && attempt % 2 === 0) {
+                    if (!isDirectWs && attempt > 1 && attempt % 2 === 0) {
                         let refreshed = false;
                         
                         // Try /json/version first

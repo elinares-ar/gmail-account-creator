@@ -6,7 +6,7 @@
 import axios from 'axios';
 import logger from '../utils/logger.js';
 
-const DEFAULT_GPM_API_URL = 'http://127.0.0.1:14517';
+const DEFAULT_GPM_API_URL = 'http://127.0.0.1:9495'; // GPM Login Global (API v1)
 // Se leen en tiempo de peticion: dotenv puede cargarse despues de importar este modulo.
 const gpmApiUrl = () => process.env.GPM_API_URL || DEFAULT_GPM_API_URL;
 
@@ -228,7 +228,7 @@ export function generateAndroidFingerprint() {
  */
 export async function checkGPMConnection() {
     try {
-        const response = await gpmHttp.get(`${gpmApiUrl()}/api/v3/profiles`, {
+        const response = await gpmHttp.get(`${gpmApiUrl()}/api/v1/profiles?page=1&page_size=1`, {
             timeout: 5000
         });
         logger.info('GPM API is connected and responding');
@@ -281,28 +281,25 @@ export async function createProfile(profileName, proxy = null) {
             timezone: fingerprint.timezone
         });
         
+        // GPM Global API v1 (POST /api/v1/profiles/create)
         const requestBody = {
-            profile_name: finalName,
-            browser_core: "chromium",
-            browser_name: "Chrome",
-            user_agent: userAgent, // Set custom User-Agent
-            is_masked_font: true,
-            is_noise_webgl: false,
-            is_noise_canvas: false,
-            is_masked_webgl_data: true,
-            is_masked_media_device: true,
-            webrtc_mode: 2,
-            // Add fingerprint parameters if GPM API supports them
-            resolution: fingerprint.resolution,
-            device_pixel_ratio: fingerprint.dpr, // Device Pixel Ratio for Android realism
-            language: fingerprint.language,
-            hardware_concurrency: fingerprint.hardwareConcurrency,
-            device_memory: fingerprint.deviceMemory,
-            max_touch_points: fingerprint.maxTouchPoints,
-            timezone: fingerprint.timezone,
-            platform: fingerprint.platform
+            name: finalName,
+            browser_type: 1,              // 1 = Chrome
+            os_type: 5,                   // 5 = Android (UA + huella Android generadas arriba)
+            custom_user_agent: userAgent,
+            webrtc_mode: 1,               // 1 = Based on IP (evita fuga de IP real por WebRTC)
+            timezone_base_on_ip: true,
+            is_language_base_on_ip: true,
+            canvas_mode: 1,               // noise
+            client_rect_mode: 1,          // noise
+            webgl_image_mode: 1,          // noise
+            webgl_metadata_mode: 1,       // masked
+            audio_mode: 1,                // noise
+            font_mode: 1,                 // masked
+            is_masked_media: true,
+            note: `gmail-account-creator ${fingerprint.resolution} dpr=${fingerprint.dpr} cores=${fingerprint.hardwareConcurrency} ram=${fingerprint.deviceMemory}`
         };
-        
+
         logger.info('Using real Android device resolution', {
             resolution: fingerprint.resolution,
             dpr: fingerprint.dpr,
@@ -314,10 +311,6 @@ export async function createProfile(profileName, proxy = null) {
                 touchPoints: fingerprint.maxTouchPoints
             }
         });
-        
-        // Add OMO Captcha extension
-        const OMOCAPTCHA_EXTENSION_ID = 'dfjghhjachoacpgpkmbpdlpppeagojhe';
-        requestBody.extension_ids = [OMOCAPTCHA_EXTENSION_ID];
         
         // Add proxy if provided
         if (proxy && proxy.ip && proxy.port) {
@@ -347,7 +340,7 @@ export async function createProfile(profileName, proxy = null) {
         
         logger.info('Creating GPM profile', { name: finalName, userAgent: userAgent.substring(0, 50) + '...' });
         
-        const response = await gpmHttp.post(`${gpmApiUrl()}/api/v3/profiles/create`, requestBody, {
+        const response = await gpmHttp.post(`${gpmApiUrl()}/api/v1/profiles/create`, requestBody, {
             headers: {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json'
@@ -418,42 +411,34 @@ export async function createProfile(profileName, proxy = null) {
 export async function startProfile(profileId, options = {}) {
     try {
         const params = new URLSearchParams();
-        
-        if (options.win_scale !== undefined && options.win_scale !== null) {
-            params.append('win_scale', options.win_scale.toString());
+        const map = { win_scale: 'window_scale', window_scale: 'window_scale', win_pos: 'window_pos', window_pos: 'window_pos',
+                      win_size: 'window_size', window_size: 'window_size', addination_args: 'addition_args', addition_args: 'addition_args',
+                      remote_debugging_port: 'remote_debugging_port', skip_proxy_check: 'skip_proxy_check' };
+        for (const [k, v] of Object.entries(map)) {
+            if (options[k] !== undefined && options[k] !== null && options[k] !== '') params.append(v, String(options[k]));
         }
-        
-        if (options.win_pos) {
-            params.append('win_pos', options.win_pos);
+
+        let url = `${gpmApiUrl()}/api/v1/profiles/start/${profileId}`;
+        if (params.toString()) url += `?${params.toString()}`;
+
+        const response = await gpmHttp.get(url, { timeout: 45000 });
+        const payload = response.data || {};
+        if (payload.success === false) {
+            throw new Error(`GPM API Error: ${payload.message || 'start failed'}`);
         }
-        
-        if (options.win_size) {
-            params.append('win_size', options.win_size);
+        const data = payload.data || payload;
+        // API v1: { profile_id, driver_path, remote_debugging_port, websocket_debugging_url, addition_info }
+        const ws = data.websocket_debugging_url || data.remote_debugging_address || null;
+        const addr = ws || (data.remote_debugging_port ? `127.0.0.1:${data.remote_debugging_port}` : null);
+        if (addr) {
+            return {
+                driver_path: data.driver_path || '',
+                remote_debugging_address: addr,
+                websocket_debugging_url: ws,
+                remote_debugging_port: data.remote_debugging_port || null
+            };
         }
-        
-        if (options.addination_args) {
-            params.append('addination_args', options.addination_args);
-        }
-        
-        let url = `${gpmApiUrl()}/api/v3/profiles/start/${profileId}`;
-        if (params.toString()) {
-            url += `?${params.toString()}`;
-        }
-        
-        const response = await gpmHttp.get(url, { timeout: 30000 });
-        
-        if (response.data) {
-            const data = response.data.data || response.data;
-            
-            if (data.remote_debugging_address) {
-                return {
-                    driver_path: data.driver_path || '',
-                    remote_debugging_address: data.remote_debugging_address
-                };
-            }
-        }
-        
-        throw new Error(`Invalid response from GPM API: ${JSON.stringify(response.data)}`);
+        throw new Error(`Invalid response from GPM API: ${JSON.stringify(payload)}`);
     } catch (error) {
         if (error.response) {
             logger.error('GPM API Error Response', {
@@ -481,11 +466,11 @@ export async function stopProfile(profileId, maxRetries = 3) {
     
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
-            const response = await gpmHttp.get(`${gpmApiUrl()}/api/v3/profiles/stop/${profileId}`, {
+            const response = await gpmHttp.get(`${gpmApiUrl()}/api/v1/profiles/stop/${profileId}`, {
                 timeout: 10000
             });
             
-            if (response.status === 200) {
+            if (response.status === 200 && (!response.data || response.data.success !== false)) {
                 if (attempt > 1) {
                     logger.info(`Profile stopped (attempt ${attempt}/${maxRetries})`, { profileId });
                 }
@@ -545,7 +530,8 @@ export async function deleteProfile(profileId, mode = 2) {
         
         logger.info('Deleting profile', { profileId, mode });
         
-        const deleteUrl = `${gpmApiUrl()}/api/v3/profiles/delete/${profileId}?mode=${mode}`;
+        const modeParam = (mode === 2 || mode === 'hard' || mode === '2') ? 'hard' : 'soft';
+        const deleteUrl = `${gpmApiUrl()}/api/v1/profiles/delete/${profileId}?mode=${modeParam}`;
         const response = await gpmHttp.delete(deleteUrl, {
             headers: {
                 'Accept': 'application/json'
@@ -585,7 +571,7 @@ export async function deleteProfile(profileId, mode = 2) {
  */
 export async function getProfile(profileId) {
     try {
-        const response = await gpmHttp.get(`${gpmApiUrl()}/api/v3/profiles/${profileId}`, {
+        const response = await gpmHttp.get(`${gpmApiUrl()}/api/v1/profiles/${profileId}`, {
             timeout: 10000
         });
         
