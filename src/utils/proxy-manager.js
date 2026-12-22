@@ -39,13 +39,23 @@ class ProxyManager {
             });
 
             this.proxies = lines.map((line, index) => {
-                const parts = line.split(':');
+                // Acepta: ip:port[:user:pass] (HTTP) o socks5://ip:port[:user:pass] / http://...
+                const schemeMatch = line.match(/^(socks5|socks|http|https):\/\/(.+)$/i);
+                let type = 'http';
+                let body = line;
+                if (schemeMatch) {
+                    type = schemeMatch[1].toLowerCase() === 'socks' ? 'socks5' : schemeMatch[1].toLowerCase();
+                    if (type === 'https') type = 'http';
+                    body = schemeMatch[2];
+                }
+                const parts = body.split(':');
                 if (parts.length >= 2) {
                     const proxy = {
+                        type,
                         ip: parts[0].trim(),
                         port: parts[1].trim(),
                         username: (parts[2] || '').trim(),
-                        password: (parts[3] || '').trim(),
+                        password: parts.slice(3).join(':').trim(),
                         raw: line
                     };
                     
@@ -125,7 +135,7 @@ class ProxyManager {
             port: proxy.port,
             username: proxy.username || '',
             password: proxy.password || '',
-            type: 'http' // Default to HTTP
+            type: proxy.type || 'http'
         };
     }
 
